@@ -1,7 +1,8 @@
 # bumble-ios-remote
 
 A Bluetooth keyboard and mouse for an iPhone or iPad, made in software with [Bumble](https://github.com/google/bumble).
-A Linux computer pairs with the phone like any Bluetooth keyboard. Your scripts then press keys, move the pointer, press
+It works on any Linux laptop or PC with Bluetooth, built in or as a USB adapter. The computer pairs with the phone like any
+Bluetooth keyboard. Your scripts then press keys, move the pointer, press
 Home or lock the screen, with no app on the phone, no jailbreak and no Mac. It is meant for testing apps on **your own**
 devices.
 
@@ -19,10 +20,11 @@ devices.
 ## What you need
 
 - Python 3.11 or newer on Linux.
-- A Bluetooth LE radio, one of:
-  - the computer's own adapter, taken from BlueZ while this runs, or
-  - an ESP32-S3 board as a USB Bluetooth adapter ([esp32-hci-bridge](esp32-hci-bridge/README.md)). The computer's own
-    Bluetooth keeps working.
+- Any Bluetooth adapter: the one in your laptop or PC, or an ordinary USB Bluetooth adapter. Only its Bluetooth LE part is
+  used, which every adapter since Bluetooth 4.0 has. No special hardware is needed.
+
+Optional: an ESP32-S3 board can be the Bluetooth adapter instead ([esp32-hci-bridge](esp32-hci-bridge/README.md)). The
+computer's own Bluetooth then stays free, and no extra right is needed.
 
 ```bash
 python3 -m venv .venv
@@ -32,15 +34,8 @@ python3 -m venv .venv
 
 ## Start it
 
-With an ESP32-S3 board:
-
-```bash
-.venv/bin/python hid_remote.py run serial:/dev/ttyACM0,1000000
-```
-
-With the computer's own adapter: BlueZ has to let go of it first, and Linux asks for the `net_admin` right. The program
-refuses to run as root, so give it that one right. (`net_admin` is about all network settings, not only Bluetooth. With
-the ESP32-S3 board no extra right is needed.)
+BlueZ, Linux's own Bluetooth service, has to let go of the adapter first, and Linux asks for the `net_admin` right. The
+program refuses to run as root, so give it that one right. (`net_admin` is about all network settings, not only Bluetooth.)
 
 ```bash
 sudo systemctl stop bluetooth
@@ -51,7 +46,14 @@ sudo setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
      env HOME="$HOME" .venv/bin/python hid_remote.py run hci-socket:0
 ```
 
+With more than one adapter, `hciconfig` lists them; for `hci1` use `hciconfig hci1 down` and `hci-socket:1`.
 Afterwards: `sudo systemctl start bluetooth`. (`hciconfig` is in the package `bluez-deprecated` on some systems.)
+
+With the optional ESP32-S3 board, one line is enough:
+
+```bash
+.venv/bin/python hid_remote.py run serial:/dev/ttyACM0,1000000
+```
 
 ## Pair the phone
 
