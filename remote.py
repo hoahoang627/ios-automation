@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive hid_remote.py's keyboard and mouse: send commands, lock and unlock an iPhone or iPad.
+"""Drive hid_remote.py's keyboard and mouse: send commands, lock, unlock and look at an iPhone or iPad.
 
 Usage:
   remote.py [--state-dir DIR] status
@@ -8,6 +8,7 @@ Usage:
   remote.py lock [--udid UDID] [--target ADDR]
   remote.py unlock --secret NAME (--udid UDID | --assume-locked) [--target ADDR]
   remote.py type-pin --secret NAME [--target ADDR]   into a passcode prompt that is already open
+  remote.py screenshot --udid UDID [FILE]            a PNG of the screen, over USB; needs no running hid_remote.py
 --target: nothing is sent unless that phone (its address as `status` prints it) is the one that gets the keys.
 
 The secret is a file in STATE/secrets/ (chmod 600) that holds the passcode; hid_remote.py reads it, so the passcode
@@ -16,6 +17,9 @@ phone's lock state is read over USB with pymobiledevice3 (if it is installed): u
 before typing, and types nothing into an unlocked phone. Both commands check the result. Without a way to read the lock
 state, unlock types only with --assume-locked: on an unlocked phone the passcode would land in whatever app is open.
 type-pin can't check that a prompt is open: look first.
+
+screenshot runs pymobiledevice3 (installed separately). The phone must trust the computer and have Developer Mode on.
+The picture can show private things, so only you can read the file; an older file of that name is replaced.
 
 Exit status: 0 when every command was answered `ok` (and, with --udid, the phone reached the wanted state).
 """
@@ -27,7 +31,9 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
+import tempfile
 import time
 
 CONTROL_HOST = '127.0.0.1'
@@ -38,6 +44,12 @@ OK, ERR = 'ok', 'err'
 NO_TARGET = 'none'
 REPLY_TIMEOUT_S = 60  # the longest command is typefile: 0.36 s a character
 LOCKED, UNLOCKED = 'locked', 'unlocked'
+SCREENSHOT_COMMAND = ('pymobiledevice3', 'developer', 'dvt', 'screenshot', '--userspace', '--udid')
+SCREENSHOT_TIMEOUT_S = 60
+SCREENSHOT_NAME = 'screen-%Y%m%d-%H%M%S.png'
+PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
+ERROR_MARK = ' ERROR '  # pymobiledevice3 prints its reason after this, then a line of general advice
+PRIVATE_UMASK = 0o077  # files others can't read
 LOCK_READ_TIMEOUT_S = 5  # reading it over USB takes about 0.3 s
 MIN_SUBSCRIPTIONS = 3  # an iPhone subscribes to the mouse, keyboard and consumer reports before keys arrive
 EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2
@@ -118,6 +130,38 @@ def usb_lock_state(udid):
     except Exception as error:  # pylint: disable=broad-except  # not plugged in, not trusted, another version
         log(f'lock state unknown: {type(error).__name__}')
         return None
+
+
+def reason(output):
+    """Why pymobiledevice3 failed: its last ERROR line without the time and computer name, else its last line."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    errors = [line.split(ERROR_MARK, 1)[1] for line in lines if ERROR_MARK in line]
+    return (errors or lines or ['pymobiledevice3 said nothing'])[-1]
+
+
+def take_screenshot(udid, path):
+    """Saves the phone's screen as a PNG, with pymobiledevice3 over USB; in a folder it is named by the time."""
+    if path is None or os.path.isdir(path):
+        path = os.path.join(path or '', datetime.datetime.now().strftime(SCREENSHOT_NAME))
+    # Made in a private folder beside its place, then renamed: never half a picture there, and an old one is not
+    # taken for the new one.
+    with tempfile.TemporaryDirectory(prefix=f'.{APP_DIR_NAME}-', dir=os.path.dirname(os.path.abspath(path))) as folder:
+        picture = os.path.join(folder, 'screen.png')
+        command = [sys.executable, '-m', *SCREENSHOT_COMMAND, udid, picture]
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, errors='replace', check=False,
+                                  stdin=subprocess.DEVNULL, timeout=SCREENSHOT_TIMEOUT_S, umask=PRIVATE_UMASK)
+        except subprocess.TimeoutExpired as error:
+            raise RemoteError(f'no picture after {SCREENSHOT_TIMEOUT_S} s') from error
+        try:
+            with open(picture, 'rb') as handle:
+                is_png = handle.read(len(PNG_SIGNATURE)) == PNG_SIGNATURE
+        except FileNotFoundError:
+            is_png = False
+        if done.returncode or not is_png:
+            raise RemoteError(f'no picture: {reason(done.stderr)}')
+        os.replace(picture, path)
+    return path
 
 
 class Remote:
@@ -238,6 +282,9 @@ def parse(argv):
     how.add_argument('--assume-locked', action='store_true')
     pin = sub.add_parser('type-pin')
     pin.add_argument('--secret', required=True)
+    screenshot = sub.add_parser('screenshot')
+    screenshot.add_argument('--udid', required=True)
+    screenshot.add_argument('file', nargs='?', help='or a folder; default: a name with the time, here')
     for each in (lock, unlock, pin):
         each.add_argument('--target', help='only when this phone gets the keys')
         each.add_argument('--ready-seconds', type=float, default=READY_DEFAULT_S,
@@ -248,6 +295,9 @@ def parse(argv):
 def main(argv=None, remote_factory=Remote):
     args = parse(argv)
     try:
+        if args.cmd == 'screenshot':
+            print(take_screenshot(args.udid, args.file))
+            return EXIT_OK
         remote = remote_factory(*read_control(os.path.expanduser(args.state_dir)), lock_state=usb_lock_state)
         if args.cmd in ('status', 'send'):
             reply = remote.send('status' if args.cmd == 'status' else ' '.join(args.command))

@@ -65,5 +65,5 @@
   <text x="440" y="306" class="s">port and token</text>
 
   <path d="M330 240V594H1226V332" class="d" marker-end="url(#g)"/>
-  <text x="778" y="582" text-anchor="middle" class="s">optional USB cable: is the phone locked? (pymobiledevice3)</text>
+  <text x="778" y="582" text-anchor="middle" class="s">optional USB cable: is the phone locked? screenshots (pymobiledevice3)</text>
 </svg>

@@ -1,11 +1,15 @@
 """Unit tests of remote.py against a fake control port: no Bluetooth, no phone."""
+import contextlib
+import io
 import json
 import os
 import socketserver
+import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import remote  # noqa: E402  pylint: disable=wrong-import-position
@@ -160,6 +164,94 @@ class RemoteTest(unittest.TestCase):
         fake = self.device()
         self.assertEqual(self.client(fake).type_pin(SECRET), remote.EXIT_OK)
         self.assertEqual(fake.keys(), UNLOCK_KEYS[2:])
+
+
+# A stand-in for pymobiledevice3's command line: writes what FAKE_PICTURE holds to the last argument.
+FAKE_TOOL = '''import os, sys
+if sys.argv[1:-1] != ['developer', 'dvt', 'screenshot', '--userspace', '--udid', os.environ['FAKE_UDID']]:
+    sys.exit('wrong arguments')
+if os.environ['FAKE_PICTURE']:
+    open(sys.argv[-1], 'wb').write(bytes.fromhex(os.environ['FAKE_PICTURE']))
+print('2026-01-01 00:00:00 my-computer tool[1] ERROR ' + os.environ['FAKE_ERROR'], file=sys.stderr)
+print('2026-01-01 00:00:00 my-computer tool[1] INFO Run again with -v', file=sys.stderr)
+sys.exit(int(os.environ['FAKE_EXIT']))
+'''
+PICTURE, NOT_A_PICTURE, OLD_FILE = remote.PNG_SIGNATURE + b'screen', b'<html>', b'an older picture'
+TOOL_ERROR = 'Device not found'
+GROUP_OTHER_BITS, OPEN_MODE = 0o077, 0o644
+TIMED_NAME = r'^screen-\d{8}-\d{6}\.png$'
+
+
+class ScreenshotTest(unittest.TestCase):
+    def setUp(self):
+        made = tempfile.TemporaryDirectory(prefix='bumble-ios-remote-test-')
+        self.addCleanup(made.cleanup)
+        self.folder = made.name
+        self.file = os.path.join(self.folder, 'phone.png')
+
+    def shoot(self, *file, picture=PICTURE, status=0):
+        tool = os.path.join(self.folder, 'pymobiledevice3')
+        os.makedirs(tool, exist_ok=True)
+        with open(os.path.join(tool, '__main__.py'), 'w', encoding='utf-8') as handle:
+            handle.write(FAKE_TOOL)
+        env = {'PYTHONPATH': self.folder, 'FAKE_UDID': UDID, 'FAKE_PICTURE': picture.hex(), 'FAKE_ERROR': TOOL_ERROR,
+               'FAKE_EXIT': str(status)}
+        with mock.patch.dict(os.environ, env):
+            return remote.main(['--state-dir', os.path.join(self.folder, 'none'), 'screenshot', '--udid', UDID, *file])
+
+    def content(self):
+        with open(self.file, 'rb') as handle:
+            return handle.read()
+
+    def test_the_picture_is_saved_and_private(self):
+        self.assertEqual(self.shoot(self.file), remote.EXIT_OK)
+        self.assertEqual(self.content(), PICTURE)
+        self.assertEqual(os.stat(self.file).st_mode & GROUP_OTHER_BITS, 0)
+
+    def test_a_failure_keeps_the_old_file_and_fails(self):
+        with open(self.file, 'wb') as handle:
+            handle.write(OLD_FILE)
+        for case in ({'picture': b''}, {'picture': NOT_A_PICTURE}, {'status': 1}):
+            with self.subTest(case=case):
+                self.assertEqual(self.shoot(self.file, **case), remote.EXIT_FAILED)
+                self.assertEqual(self.content(), OLD_FILE)
+
+    def test_the_tools_own_reason_is_shown(self):
+        with contextlib.redirect_stderr(io.StringIO()) as shown:
+            self.shoot(self.file, picture=b'')
+        self.assertEqual(shown.getvalue(), f'err no picture: {TOOL_ERROR}\n')
+        self.assertEqual(remote.reason('one\ntwo\n\n'), 'two')
+        self.assertIn('nothing', remote.reason(''))
+
+    def test_without_a_name_the_file_is_named_by_the_time(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.folder)
+        self.assertEqual(self.shoot(), remote.EXIT_OK)
+        pictures = [name for name in os.listdir('.') if name.endswith('.png')]
+        self.assertEqual(len(pictures), 1)
+        self.assertRegex(pictures[0], TIMED_NAME)
+
+    def test_a_folder_gets_a_picture_named_by_the_time(self):
+        album = os.path.join(self.folder, 'album')
+        os.mkdir(album)
+        self.assertEqual(self.shoot(album), remote.EXIT_OK)
+        self.assertEqual(len(os.listdir(album)), 1)
+        self.assertRegex(os.listdir(album)[0], TIMED_NAME)
+
+    def test_an_old_file_others_could_read_becomes_a_private_picture(self):
+        with open(self.file, 'wb') as handle:
+            handle.write(OLD_FILE)
+        os.chmod(self.file, OPEN_MODE)
+        self.assertEqual(self.shoot(self.file), remote.EXIT_OK)
+        self.assertEqual(self.content(), PICTURE)
+        self.assertEqual(os.stat(self.file).st_mode & GROUP_OTHER_BITS, 0)
+
+    def test_a_missing_folder_or_no_answer_fails_and_leaves_nothing(self):
+        self.assertEqual(self.shoot(os.path.join(self.folder, 'missing', 'phone.png')), remote.EXIT_FAILED)
+        slow = subprocess.TimeoutExpired('tool', remote.SCREENSHOT_TIMEOUT_S)
+        with mock.patch.object(remote.subprocess, 'run', side_effect=slow):
+            self.assertEqual(self.shoot(self.file), remote.EXIT_FAILED)
+        self.assertEqual(os.listdir(self.folder), ['pymobiledevice3'])
 
 
 class ReadyTest(unittest.TestCase):
