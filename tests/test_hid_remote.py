@@ -170,6 +170,66 @@ class RecordingTest(unittest.TestCase):
             asyncio.run(device.type_secret(NAME))
 
 
+def decode_report_map(report_map):
+    """What a phone reads out of a report map, decoded on its own: {(report id, 'in' or 'out'): [(usage page, usages or
+    None for filler, count, bits, lowest, highest, relative)]}, and the application of each report."""
+    fields, applications, known, usages, at, depth = {}, {}, {}, [], 0, 0
+    while at < len(report_map):
+        tag, size = report_map[at] & 0xFC, (0, 1, 2, 4)[report_map[at] & 0x03]
+        raw = report_map[at + 1:at + 1 + size]
+        value = int.from_bytes(raw, 'little', signed=tag in (0x14, 0x24))
+        at += 1 + size
+        if tag in (0x08, 0x18, 0x28):   # local: usage, usage from, usage to
+            usages.append((tag, value))
+        elif tag in (0x80, 0x90):       # main: input, output
+            values = [v for t, v in usages if t == 0x08]
+            values = values or [(v, w) for (t, v), (u, w) in zip(usages[::2], usages[1::2]) if (t, u) == (0x18, 0x28)]
+            fields.setdefault((known[0x84], 'in' if tag == 0x80 else 'out'), []).append(
+                (known[0x04], None if value & 1 else values, known[0x94], known[0x74], known[0x14], known[0x24],
+                 bool(value & 4)))
+            usages = []
+        elif tag == 0xA0:
+            depth += 1
+            application = (known[0x04], usages[0][1]) if value == 1 else None
+            if application:
+                applications[len(applications) + 1] = application
+            usages = []
+        elif tag == 0xC0:
+            depth -= 1
+        else:                           # global: page, lowest, highest, bits, report id, count
+            known[tag] = value
+    assert depth == 0 and at == len(report_map)
+    return fields, applications
+
+
+class ReportMapTest(unittest.TestCase):
+    """The report map against the USB HID standard and against the reports that HidRemote sends."""
+
+    def setUp(self):
+        self.fields, self.applications = decode_report_map(hid_remote.REPORT_MAP)
+
+    def test_it_is_a_mouse_a_keyboard_and_media_buttons(self):
+        self.assertEqual(self.applications, {1: (0x01, 0x02), 2: (0x01, 0x06), 3: (0x0C, 0x01)})
+
+    def test_every_report_has_the_size_that_is_sent(self):
+        sizes = {report: sum(field[2] * field[3] for field in fields) / 8 for report, fields in self.fields.items()}
+        self.assertEqual(sizes, {(hid_remote.MOUSE_ID, 'in'): hid_remote.MOUSE_REPORT_SIZE,
+                                 (hid_remote.KEYBOARD_ID, 'in'): hid_remote.KEYBOARD_REPORT_SIZE,
+                                 (hid_remote.KEYBOARD_ID, 'out'): hid_remote.LED_REPORT_SIZE,
+                                 (hid_remote.CONSUMER_ID, 'in'): hid_remote.CONSUMER_REPORT_SIZE})
+
+    def test_the_fields(self):
+        self.assertEqual(self.fields[1, 'in'], [
+            (0x09, [(1, 3)], 3, 1, 0, 1, False), (0x09, None, 1, 5, 0, 1, False),
+            (0x01, [0x30, 0x31, 0x38], 3, 8, -127, 127, True), (0x0C, [0x0238], 1, 8, -127, 127, True)])
+        self.assertEqual(self.fields[2, 'in'], [
+            (0x07, [(0xE0, 0xE7)], 8, 1, 0, 1, False), (0x07, None, 1, 8, 0, 1, False),
+            (0x07, [(0, 0xFF)], 6, 8, 0, 0xFF, False)])
+        self.assertEqual(self.fields[2, 'out'], [
+            (0x08, [(1, 5)], 5, 1, 0, 1, False), (0x08, None, 1, 3, 0, 1, False)])
+        self.assertEqual(self.fields[3, 'in'], [(0x0C, [(0, 0x03FF)], 1, 16, 0, 0x03FF, False)])
+
+
 class TokenTest(unittest.TestCase):
     def test_token_compare(self):
         self.assertTrue(hid_remote.token_matches('abc', 'abc'))

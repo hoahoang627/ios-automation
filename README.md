@@ -46,8 +46,8 @@ sudo setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
      env HOME="$HOME" .venv/bin/python hid_remote.py run hci-socket:0
 ```
 
-If the phone doesn't connect or the adapter hangs, unplug a USB adapter and plug it in again.
-With more than one adapter, `hciconfig` lists them; for `hci1` use `hciconfig hci1 down` and `hci-socket:1`.
+With more than one adapter, `hciconfig` lists them; for `hci1` use `hciconfig hci1 down` and `hci-socket:1`. BlueZ can then
+keep the other one: leave out `systemctl stop bluetooth` and take only this one down, right before you start the program.
 Afterwards: `sudo systemctl start bluetooth`. (`hciconfig` is in the package `bluez-deprecated` on some systems.)
 
 With the optional ESP32-S3 board, one line is enough:
@@ -170,7 +170,7 @@ shows before UI automation. It can't check that the prompt is there, so look fir
 - On real devices during development, in 169 recorded runs with about 2,900 commands: iPhone 14 Pro Max, iPhone 18 Pro
   Max and iPad (9th generation), on iOS and iPadOS 27.
   Pairing, reconnecting (2 to 3 seconds), typing, pointer and click, `lock`, `unlock` with one passcode try, and `screenshot`.
-- With a computer's own adapter and with the ESP32-S3 board. The `setpriv` command above gives `net_admin` and
+- With a computer's own adapter, an ordinary USB Bluetooth adapter (Realtek RTL8761B) and the ESP32-S3 board. The `setpriv` command above gives `net_admin` and
   nothing else, and opens the adapter as a normal user.
 - `drive.py` with a real iPad (9th generation, iPadOS 27.2): an app icon, buttons in Settings, back and swipe. Its text reading
   was checked on 48 pictures of iPhone and iPad screens.
