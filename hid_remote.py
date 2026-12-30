@@ -25,7 +25,8 @@ Control commands, one per line after `auth TOKEN`, one reply line each (`ok ...`
   status                  the target phone, bonds, and each connection's encryption and subscriptions
   target ADDR|any         reports only to that bonded phone (its identity, as status prints it)
   move DX DY [STEP]       relative pointer move, at most STEP counts per report (default 10)
-  home                    pointer into the top-left corner
+  home                    pointer into the top-left corner; on an iPad this can open Notification Centre, so press Home
+                          (consumer 40 100) before you move and click
   click | press | release the left button
   scroll N                wheel, plus is up
   key NAME[+NAME] ...     e.g. key enter, key cmd+space, key down down enter

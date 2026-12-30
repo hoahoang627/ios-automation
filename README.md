@@ -80,6 +80,16 @@ the program, delete `~/.config/bumble-ios-remote/keystore.json` and pair again (
 
 All commands are listed at the top of [hid_remote.py](hid_remote.py).
 
+To click at a place, start from the corner. On an iPad, going to the corner can open Notification Centre, so press Home
+before you move and click:
+
+```bash
+.venv/bin/python remote.py send home                # pointer into the top-left corner
+.venv/bin/python remote.py send consumer 40 100     # Home closes Notification Centre
+.venv/bin/python remote.py send move 559 1022       # how far depends on the device: check with a screenshot
+.venv/bin/python remote.py send click
+```
+
 ### See the screen
 
 Bluetooth only sends keys and clicks. To see what they did, connect the phone by USB and take a picture:
@@ -89,8 +99,8 @@ Bluetooth only sends keys and clicks. To see what they did, connect the phone by
 .venv/bin/python remote.py screenshot --udid <your device's UDID> phone.png
 ```
 
-[pymobiledevice3](https://github.com/doronz88/pymobiledevice3) is a separate tool (GPL-3.0). The phone must trust the
-computer and have Developer Mode on. Only you can read the saved file, because a screen can show private things.
+[pymobiledevice3](https://github.com/doronz88/pymobiledevice3) is a separate tool (GPL-3.0). The phone must have
+Developer Mode on and trust the computer: tap Trust when it asks, the first time you connect it. Only you can read the saved file, because a screen can show private things.
 
 ### Unlock your own test device
 
@@ -107,6 +117,9 @@ bash -c 'umask 077; D=~/.config/bumble-ios-remote/secrets; mkdir -p "$D"
 again right before typing. If the phone is unlocked, nothing is typed.
 Without USB, use `--assume-locked`, but only when you can see that the phone is locked: on an unlocked phone the passcode
 would be typed into the open app.
+
+A phone that restarted, or was locked for days, turns USB data off until it is unlocked. `--udid` then can't read the lock
+state and types nothing. Unlock it with `--assume-locked` when you are sure it is locked; USB comes back after that.
 
 The passcode is typed once per run. If it fails, look at the phone before trying again, because iOS locks out after wrong
 tries. This is for passcodes of 4 or 6 digits, which iOS accepts without Enter.
@@ -132,11 +145,11 @@ shows before UI automation. It can't check that the prompt is there, so look fir
 
 - `python -m unittest discover -s tests`: the client, the secrets rules, both programs together, and the self-test (Bumble
   devices on a virtual link). Run it without `BUMBLE_SNOOPER` and without debug logging: with them no secret is typed.
-- With a real iPad (9th generation) and the ESP32-S3 board, as a normal user: it reconnects to a paired iPad in about 2
-  seconds, encrypted, the iPad takes its reports, and it does so again after a restart.
-- **Not yet done with a real phone in this form:** pairing from new, typing, `lock`, `unlock` and `type-pin`, and the
-  computer's own adapter. `screenshot` was tested with a stand-in for pymobiledevice3 only. An earlier version of this code did the first four with an iPhone 14 Pro Max, an iPhone 18 Pro Max
-  and an iPad (9th generation) on iOS 27.
+- With a real iPad (9th generation, iPadOS 27.2) and the ESP32-S3 board, as a normal user: reconnecting to a paired iPad in
+  2 to 3 seconds, also after a restart; pointer and click; typing; `screenshot`; `lock`; `unlock` with one passcode try. The
+  screen or the lock state was read back after each step.
+- **Not yet done with a real phone in this form:** pairing from new, `type-pin`, an iPhone, and the computer's own adapter. An
+  earlier version of this code did the first two, also with an iPhone 14 Pro Max and an iPhone 18 Pro Max on iOS 27.
 - The `setpriv` command above was checked to give `net_admin` and nothing else; opening an adapter with it was not.
 - Keys typed too fast get lost on older devices, so passcodes are typed slowly (`TYPEFILE_HOLD_S`, `TYPEFILE_GAP_S`).
 
