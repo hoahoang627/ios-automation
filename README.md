@@ -46,6 +46,7 @@ sudo setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
      env HOME="$HOME" .venv/bin/python hid_remote.py run hci-socket:0
 ```
 
+If the phone doesn't connect or the adapter hangs, unplug a USB adapter and plug it in again.
 With more than one adapter, `hciconfig` lists them; for `hci1` use `hciconfig hci1 down` and `hci-socket:1`.
 Afterwards: `sudo systemctl start bluetooth`. (`hciconfig` is in the package `bluez-deprecated` on some systems.)
 
@@ -104,6 +105,25 @@ Bluetooth only sends keys and clicks. To see what they did, connect the phone by
 [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) is a separate tool (GPL-3.0). The phone must have
 Developer Mode on and trust the computer: tap Trust when it asks, the first time you connect it. Only you can read the saved file, because a screen can show private things.
 
+### Click by text
+
+`drive.py` finds a button by the words on it, moves the pointer there and clicks. You don't measure anything:
+
+```bash
+sudo apt install tesseract-ocr
+.venv/bin/pip install pymobiledevice3 pillow
+.venv/bin/python drive.py --udid <your device's UDID> \
+    "app:com.apple.Preferences; tapx:General; wait:Software Update; tapx:About; screenshot:about"
+```
+
+The words are read by [Tesseract](https://github.com/tesseract-ocr/tesseract), a text recognition program that runs on your
+computer. No AI service is used and no picture leaves the computer. Before every click it looks where the pointer is and whether
+the page has changed; if it isn't sure, it clicks nothing. (`click:X,Y`, `back` and `icon` click at a place, not on a text.)
+
+Other steps: `tap`, `tapif`, `icon` (an app on the home screen), `click:X,Y`, `back`, `swipe`, `type`, `key`, `home`, `labels` (what it can read on the screen) and
+more, listed at the top of [drive.py](drive.py). Limits: it can't find buttons that have only a symbol (use `click:X,Y`), and iPadOS
+hides the pointer while an alert is open, so there it clicks nothing (try `key:enter`).
+
 ### Unlock your own test device
 
 Put the passcode in a file that only you can read. This way it is not shown and not kept in the shell's history:
@@ -147,10 +167,13 @@ shows before UI automation. It can't check that the prompt is there, so look fir
 
 - `python -m unittest discover -s tests`: the client, the secrets rules, both programs together, and the self-test (Bumble
   devices on a virtual link). Run it without `BUMBLE_SNOOPER` and without debug logging: with them no secret is typed.
-- On real devices during development: iPhone 14 Pro Max, iPhone 18 Pro Max and iPad (9th generation), on iOS and iPadOS 27.
+- On real devices during development, in 169 recorded runs with about 2,900 commands: iPhone 14 Pro Max, iPhone 18 Pro
+  Max and iPad (9th generation), on iOS and iPadOS 27.
   Pairing, reconnecting (2 to 3 seconds), typing, pointer and click, `lock`, `unlock` with one passcode try, and `screenshot`.
-- With the ESP32-S3 board and with a computer's own adapter. The `setpriv` command above gives `net_admin` and nothing else;
-  if your adapter doesn't open with it, use the board or open an issue.
+- With a computer's own adapter and with the ESP32-S3 board. The `setpriv` command above gives `net_admin` and
+  nothing else, and opens the adapter as a normal user.
+- `drive.py` with a real iPad (9th generation, iPadOS 27.2): an app icon, buttons in Settings, back and swipe. Its text reading
+  was checked on 48 pictures of iPhone and iPad screens.
 - Keys typed too fast get lost on older devices, so passcodes are typed slowly (`TYPEFILE_HOLD_S`, `TYPEFILE_GAP_S`).
 
 ## Licence
