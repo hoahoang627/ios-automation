@@ -1,10 +1,16 @@
-# bumble-ios-remote
+# Control an iPhone or iPad from Linux over Bluetooth
 
-A Bluetooth keyboard and mouse for an iPhone or iPad, made in software with [Bumble](https://github.com/google/bumble).
-It works on any Linux laptop or PC with Bluetooth, built in or as a USB adapter. The computer pairs with the phone like any
-Bluetooth keyboard. Your scripts then press keys, move the pointer, press
-Home or lock the screen, with no app on the phone, no jailbreak and no Mac. It is meant for testing apps on **your own**
-devices.
+**bumble-ios-remote** turns any Linux laptop or PC into a Bluetooth keyboard and mouse for an iPhone or iPad. Your Python or
+shell scripts type, click, find buttons by their text, take screenshots, and lock or unlock the device. No Mac, no jailbreak
+and no app on the phone. It is meant for testing and automating **your own** devices.
+
+- **iOS automation from Linux:** keys, text, pointer, clicks, swipes, Home and Power, from the command line.
+- **Click by text:** `drive.py` reads the screen with Tesseract OCR on your computer, finds "Settings" or "Bluetooth" and
+  clicks it. No AI service.
+- **Any Bluetooth adapter:** built in or USB. An ESP32-S3 board works too.
+- **Private by design:** encrypted link, only paired phones, passcodes stay in a file that only you can read.
+
+It is a Bluetooth LE HID device (HID over GATT) written in Python with [Bumble](https://github.com/google/bumble).
 
 ## How it works
 
@@ -103,7 +109,8 @@ Bluetooth only sends keys and clicks. To see what they did, connect the phone by
 ```
 
 [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) is a separate tool (GPL-3.0). The phone must have
-Developer Mode on and trust the computer: tap Trust when it asks, the first time you connect it. Only you can read the saved file, because a screen can show private things.
+Developer Mode on (Settings > Privacy & Security; `pymobiledevice3 amfi reveal-developer-mode` shows the switch if it is
+missing) and trust the computer: tap Trust when it asks, the first time you connect it. Only you can read the saved file, because a screen can show private things.
 
 ### Click by text
 
@@ -162,6 +169,20 @@ shows before UI automation. It can't check that the prompt is there, so look fir
   bonded phone, pick the one that gets the keys: `hid_remote.py run ... --target ADDR`, or `remote.py send target ADDR`
   while it runs. `remote.py unlock --target ADDR` only checks: it types nothing if another phone is picked.
 - Every install makes its own Bluetooth address and key, and the pairing stays when you change the radio. Don't share `~/.config/bumble-ios-remote`.
+
+## Questions
+
+**Can I automate an iPhone without a Mac?** Yes. Everything here runs on Linux. The phone sees a normal Bluetooth keyboard and
+mouse.
+
+**Does it need a jailbreak or an app on the phone?** No. For screenshots and click by text the phone needs Developer Mode and a
+USB cable; keys and pointer need neither.
+
+**How is it different from Appium?** Appium drives iOS through WebDriverAgent, a test app that has to be signed and installed on
+the phone. Here nothing is installed; in return it sees only what is on the screen, not the app's elements.
+
+**Can it unlock a phone?** Only with the passcode you give it, on a phone that you paired. It types the passcode once and does
+not guess.
 
 ## What is tested
 
