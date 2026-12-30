@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 640" width="1320" height="640" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="How bumble-ios-remote works: a script calls remote.py, which sends commands to hid_remote.py; that sends key presses through a Bluetooth radio to the iPhone or iPad.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f3a5f"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5f6b7a"/></marker>
+  </defs>
+  <style>
+    .t{font-size:19px;font-weight:700;fill:#14212f}.s{font-size:15px;fill:#35465a}.h{font-size:16px;font-weight:700;fill:#35465a}
+    .l{font-size:15px;fill:#1f3a5f}.b{fill:#fff;stroke:#1f3a5f;stroke-width:2}.f{fill:#fff7e3;stroke:#a87400;stroke-width:2}
+    .m{stroke:#1f3a5f;stroke-width:2.5;fill:none}.d{stroke:#5f6b7a;stroke-width:2;stroke-dasharray:7 6;fill:none}
+  </style>
+  <rect width="1320" height="640" fill="#f4f7fa"/>
+  <rect x="24" y="24" width="816" height="520" rx="14" fill="#e6edf5" stroke="#b5c4d6"/>
+  <text x="46" y="56" class="h">Your Linux computer</text>
+
+  <rect x="48" y="130" width="160" height="110" rx="10" class="b"/>
+  <text x="128" y="176" text-anchor="middle" class="t">Your script</text>
+  <text x="128" y="204" text-anchor="middle" class="s">or the terminal</text>
+
+  <rect x="286" y="130" width="196" height="110" rx="10" class="b"/>
+  <text x="384" y="164" text-anchor="middle" class="t">remote.py</text>
+  <text x="384" y="191" text-anchor="middle" class="s">send, lock, unlock,</text>
+  <text x="384" y="212" text-anchor="middle" class="s">type-pin</text>
+
+  <rect x="600" y="130" width="216" height="110" rx="10" class="b"/>
+  <text x="708" y="164" text-anchor="middle" class="t">hid_remote.py</text>
+  <text x="708" y="191" text-anchor="middle" class="s">the keyboard and mouse,</text>
+  <text x="708" y="212" text-anchor="middle" class="s">built on Bumble</text>
+
+  <rect x="560" y="340" width="256" height="164" rx="10" class="f"/>
+  <text x="688" y="370" text-anchor="middle" class="t">Private folder</text>
+  <text x="688" y="394" text-anchor="middle" class="s">only you can read it</text>
+  <text x="580" y="424" class="s">• its own Bluetooth address, key</text>
+  <text x="580" y="447" class="s">• which phones are paired</text>
+  <text x="580" y="470" class="s">• port and token, new each start</text>
+  <text x="580" y="493" class="s">• passcode files</text>
+
+  <text x="980" y="56" text-anchor="middle" class="h">Bluetooth radio: one of</text>
+  <rect x="890" y="80" width="180" height="84" rx="10" class="b"/>
+  <text x="980" y="117" text-anchor="middle" class="t">Own adapter</text>
+  <text x="980" y="142" text-anchor="middle" class="s">of the computer</text>
+  <rect x="890" y="206" width="180" height="84" rx="10" class="b"/>
+  <text x="980" y="243" text-anchor="middle" class="t">ESP32-S3 board</text>
+  <text x="980" y="268" text-anchor="middle" class="s">plugged in by USB</text>
+
+  <rect x="1160" y="96" width="132" height="230" rx="20" class="b"/>
+  <rect x="1172" y="116" width="108" height="186" rx="6" fill="#dfe9f4"/>
+  <text x="1226" y="190" text-anchor="middle" class="t">iPhone</text>
+  <text x="1226" y="214" text-anchor="middle" class="t">or iPad</text>
+  <text x="1226" y="244" text-anchor="middle" class="s">sees a normal</text>
+  <text x="1226" y="264" text-anchor="middle" class="s">keyboard</text>
+
+  <path d="M208 185H282" class="m" marker-end="url(#a)"/>
+  <path d="M482 185H596" class="m" marker-end="url(#a)"/>
+  <text x="540" y="150" text-anchor="middle" class="l">commands</text>
+  <text x="540" y="170" text-anchor="middle" class="l">+ token</text>
+  <path d="M816 165L886 126" class="m" marker-end="url(#a)"/>
+  <path d="M816 205L886 244" class="m" marker-end="url(#a)"/>
+  <path d="M1070 122L1156 160" class="m" marker-end="url(#a)"/>
+  <path d="M1070 248L1156 215" class="m" marker-end="url(#a)"/>
+  <text x="1080" y="348" text-anchor="middle" class="l">encrypted Bluetooth:</text>
+  <text x="1080" y="368" text-anchor="middle" class="l">keys, pointer, Home, Power</text>
+
+  <path d="M708 244V336" class="m" marker-start="url(#a)" marker-end="url(#a)"/>
+  <path d="M560 462H430V244" class="d" marker-end="url(#g)"/>
+  <text x="440" y="306" class="s">port and token</text>
+
+  <path d="M330 240V594H1226V332" class="d" marker-end="url(#g)"/>
+  <text x="778" y="582" text-anchor="middle" class="s">optional USB cable: is the phone locked? (pymobiledevice3)</text>
+</svg>

@@ -1,0 +1,130 @@
+# bumble-ios-remote
+
+A Bluetooth keyboard and mouse for an iPhone or iPad, made in software with [Bumble](https://github.com/google/bumble).
+A Linux computer pairs with the phone like any Bluetooth keyboard. Your scripts then press keys, move the pointer, press
+Home or lock the screen, with no app on the phone, no jailbreak and no Mac. It is meant for testing apps on **your own**
+devices.
+
+## How it works
+
+![Your script calls remote.py, which sends commands to hid_remote.py; that sends key presses through a Bluetooth radio to the iPhone or iPad](docs/architecture.svg)
+
+1. `hid_remote.py` runs all the time. To the phone it looks like a normal Bluetooth keyboard and mouse.
+2. The phone pairs with it once, in Settings > Bluetooth.
+3. Your script calls `remote.py`, for example `remote.py send key enter`. It passes the command on, with a token that proves
+   it may.
+4. `hid_remote.py` turns the command into key presses and sends them to the phone over encrypted Bluetooth.
+5. To unlock, it wakes the phone, opens the passcode screen and types the passcode from a file that only you can read.
+
+## What you need
+
+- Python 3.11 or newer on Linux.
+- A Bluetooth LE radio, one of:
+  - the computer's own adapter, taken from BlueZ while this runs, or
+  - an ESP32-S3 board as a USB Bluetooth adapter ([esp32-hci-bridge](esp32-hci-bridge/README.md)). The computer's own
+    Bluetooth keeps working.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python hid_remote.py selftest     # no radio needed
+```
+
+## Start it
+
+With an ESP32-S3 board:
+
+```bash
+.venv/bin/python hid_remote.py run serial:/dev/ttyACM0,1000000
+```
+
+With the computer's own adapter: BlueZ has to let go of it first, and Linux asks for the `net_admin` right. The program
+refuses to run as root, so give it that one right. (`net_admin` is about all network settings, not only Bluetooth. With
+the ESP32-S3 board no extra right is needed.)
+
+```bash
+sudo systemctl stop bluetooth
+sudo rfkill unblock bluetooth
+sudo hciconfig hci0 down
+sudo setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+     --inh-caps=-all,+net_admin --ambient-caps=-all,+net_admin --bounding-set=-all,+net_admin --no-new-privs \
+     env HOME="$HOME" .venv/bin/python hid_remote.py run hci-socket:0
+```
+
+Afterwards: `sudo systemctl start bluetooth`. (`hciconfig` is in the package `bluez-deprecated` on some systems.)
+
+## Pair the phone
+
+On the phone open Settings > Bluetooth, turn Bluetooth off and on (a new keyboard often shows only after that), tap
+**Bumble Keyboard** and tap Pair. Then check that it is your phone that paired. `target=` must show the address that the
+phone shows in Settings > General > About > Bluetooth (it may end in `/P`, which is not part of the address):
+
+```bash
+.venv/bin/python remote.py wait-ready
+```
+
+The first phone that pairs is the only one that can, until you start with `--allow-pairing`. If the wrong phone paired, stop
+the program, delete `~/.config/bumble-ios-remote/keystore.json` and pair again (on a phone that was paired before, tap
+"Forget This Device" first). The pointer shows on the phone only while AssistiveTouch is on.
+
+## Use it
+
+```bash
+.venv/bin/python remote.py send key cmd+space
+.venv/bin/python remote.py send type "hello"
+.venv/bin/python remote.py send consumer 40 100     # Home
+.venv/bin/python remote.py send move 50 20
+.venv/bin/python remote.py send click
+.venv/bin/python remote.py lock
+```
+
+All commands are listed at the top of [hid_remote.py](hid_remote.py).
+
+### Unlock your own test device
+
+Put the passcode in a file that only you can read. This way it is not shown and not kept in the shell's history:
+
+```bash
+bash -c 'umask 077; D=~/.config/bumble-ios-remote/secrets; mkdir -p "$D"
+         read -rsp "Passcode: " P; printf "%s\n" "$P" > "$D/my-phone"'
+.venv/bin/python remote.py unlock --secret my-phone --udid <your device's UDID>
+```
+
+`--udid` reads the lock state over USB with [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)
+(`pip install pymobiledevice3`, written for version 11.71; the phone must trust the computer). It looks at the start and
+again right before typing. If the phone is unlocked, nothing is typed.
+Without USB, use `--assume-locked`, but only when you can see that the phone is locked: on an unlocked phone the passcode
+would be typed into the open app.
+
+The passcode is typed once per run. If it fails, look at the phone before trying again, because iOS locks out after wrong
+tries. This is for passcodes of 4 or 6 digits, which iOS accepts without Enter.
+
+`remote.py type-pin --secret my-phone` types it into a passcode prompt that is already open, for example the one iOS
+shows before UI automation. It can't check that the prompt is there, so look first.
+
+## Security
+
+- The control port listens on this computer only and needs a token that changes at every start. Other accounts and web
+  pages can't use it. A program running as *you* can read the token, so it can use it.
+- Passcodes are read only from `~/.config/bumble-ios-remote/secrets/`, and only when no other account can read the file.
+  They are not logged, and the program refuses to type one while Bumble's debug log or packet capture is on, because
+  those record every key. They are plain text on disk: use this for test devices.
+- Keys go only to a bonded phone over an encrypted link. Pairing is "Just Works", as for many keyboards: there is no code
+  to compare, so pair where you trust the surroundings.
+- A passcode goes to one phone from the first digit to the last. If that phone leaves, the typing stops. With more than one
+  bonded phone, pick the one that gets the keys: `hid_remote.py run ... --target ADDR`, or `remote.py send target ADDR`
+  while it runs. `remote.py unlock --target ADDR` only checks: it types nothing if another phone is picked.
+- Every install makes its own Bluetooth address and key, and the pairing stays when you change the radio. Don't share `~/.config/bumble-ios-remote`.
+
+## What is tested
+
+- `python -m unittest discover -s tests`: the client, the secrets rules, both programs together, and the self-test (Bumble
+  devices on a virtual link). Run it without `BUMBLE_SNOOPER` and without debug logging: with them no secret is typed.
+- An earlier version of this code paired with, locked and unlocked an iPhone 14 Pro Max, an iPhone 18 Pro Max and an iPad
+  (9th generation) on iOS 27. **This cleaned-up version has not been run with a real phone or radio yet.**
+- The `setpriv` command above was checked to give `net_admin` and nothing else; opening an adapter with it was not.
+- Keys typed too fast get lost on older devices, so passcodes are typed slowly (`TYPEFILE_HOLD_S`, `TYPEFILE_GAP_S`).
+
+## Licence
+
+[MIT](LICENSE). The projects it uses are in [CREDITS.md](CREDITS.md).

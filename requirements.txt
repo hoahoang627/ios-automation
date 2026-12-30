@@ -1,0 +1,2 @@
+# Optional, for `remote.py --udid` (lock state over USB): pymobiledevice3
+bumble==0.0.236

@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# arduino-cli output
+build/
+
+# Per-install state and secrets (they live in ~/.config/bumble-ios-remote; never here)
+identity.json
+keystore.json
+control.json
+secrets/
+*.pin
+
+.DS_Store
