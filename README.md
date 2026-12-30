@@ -120,8 +120,11 @@ shows before UI automation. It can't check that the prompt is there, so look fir
 
 - `python -m unittest discover -s tests`: the client, the secrets rules, both programs together, and the self-test (Bumble
   devices on a virtual link). Run it without `BUMBLE_SNOOPER` and without debug logging: with them no secret is typed.
-- An earlier version of this code paired with, locked and unlocked an iPhone 14 Pro Max, an iPhone 18 Pro Max and an iPad
-  (9th generation) on iOS 27. **This cleaned-up version has not been run with a real phone or radio yet.**
+- With a real iPad (9th generation) and the ESP32-S3 board, as a normal user: it reconnects to a paired iPad in about 2
+  seconds, encrypted, the iPad takes its reports, and it does so again after a restart.
+- **Not yet done with a real phone in this form:** pairing from new, typing, `lock`, `unlock` and `type-pin`, and the
+  computer's own adapter. An earlier version of this code did the first four with an iPhone 14 Pro Max, an iPhone 18 Pro Max
+  and an iPad (9th generation) on iOS 27.
 - The `setpriv` command above was checked to give `net_admin` and nothing else; opening an adapter with it was not.
 - Keys typed too fast get lost on older devices, so passcodes are typed slowly (`TYPEFILE_HOLD_S`, `TYPEFILE_GAP_S`).
 
